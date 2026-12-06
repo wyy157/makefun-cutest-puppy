@@ -2,216 +2,229 @@
 """Draw the Cutest Puppy — entirely with code (PIL primitives).
 
 A soft, warm cartoon puppy: huge glossy eyes, floppy chocolate ears,
-a pink bow, tiny paws and a little tongue, on a peachy background with
-floating hearts. Rendered at 2x supersampling, then downscaled to
-1024x1024 for smooth, anti-aliased edges.
+a golden patch over one eye, a pink bow, blushing cheeks and a little
+tongue, sitting on a peachy background with floating hearts. Everything
+is drawn at 2x supersampling and downscaled to 1024x1024 with Lanczos
+for smooth, anti-aliased edges.
 
 Run:  python3 draw_puppy.py   -> writes puppy.png next to this file.
 """
 import math
+
 from PIL import Image, ImageDraw, ImageFilter
 
-S = 2            # supersampling factor
-W = H = 1024 * S
+SS = 2                       # supersampling factor
+SIZE = 1024 * SS             # working canvas is 2048x2048
 
-# ---- palette ---------------------------------------------------------
-BG_TOP = (255, 232, 214)
-BG_BOT = (255, 218, 196)
-GLOW = (255, 244, 230)
-CREAM = (255, 243, 224)   # puppy fur
-CREAM_DARK = (245, 222, 190)
-PATCH = (214, 164, 110)   # light golden patch
-EAR = (146, 94, 58)       # chocolate ears
-EAR_IN = (120, 72, 44)
-OUTLINE = (122, 74, 44)   # warm brown outline
-EYE = (46, 30, 22)
-NOSE = (226, 105, 130)
-TONGUE = (244, 143, 160)
-BLUSH = (255, 150, 160)
-BOW = (244, 114, 148)
+# ---- palette -----------------------------------------------------------
+TOP = (255, 232, 214)        # peach gradient, top
+BOTTOM = (255, 218, 196)     # peach gradient, bottom
+HALO = (255, 244, 230)       # glow behind the puppy
+FUR = (255, 243, 224)        # cream fur
+FUR_SHADE = (245, 222, 190)
+GOLD = (214, 164, 110)       # golden eye patch
+EAR_BROWN = (146, 94, 58)    # floppy ears
+EAR_INNER = (120, 72, 44)
+LINE = (122, 74, 44)         # warm brown outline
+IRIS = (46, 30, 22)          # eyes
+NOSE_PINK = (226, 105, 130)
+TONGUE_PINK = (244, 143, 160)
+BLUSH_PINK = (255, 150, 160)
+BOW_PINK = (244, 114, 148)
 BOW_DARK = (214, 82, 118)
-HEART = (238, 90, 110)
-PAW = (255, 243, 224)
+HEART_RED = (238, 90, 110)
 
-img = Image.new("RGB", (W, H), BG_TOP)
-d = ImageDraw.Draw(img)
+canvas = Image.new("RGB", (SIZE, SIZE), TOP)
+pen = ImageDraw.Draw(canvas)
 
-# ---- background: vertical gradient ----------------------------------
-for y in range(H):
-    t = y / H
-    c = tuple(int(BG_TOP[i] + (BG_BOT[i] - BG_TOP[i]) * t) for i in range(3))
-    d.line([(0, y), (W, y)], fill=c)
 
-# ---- soft glow behind the puppy (bigger than the canvas so its edge
-#      fades off-screen instead of leaving a visible ring) --------------
-glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-gd = ImageDraw.Draw(glow)
-gd.ellipse([W * -0.15, H * -0.10, W * 1.15, H * 1.05], fill=GLOW + (255,))
-glow = glow.filter(ImageFilter.GaussianBlur(120 * S))
-img.paste(glow, (0, 0), glow)
-d = ImageDraw.Draw(img)
+def sx(frac):
+    """Horizontal coordinate from a 0..1 fraction of the canvas."""
+    return SIZE * frac
 
-# ---- floating hearts + paw prints (background, low-key) --------------
-def heart(draw, cx, cy, r, fill):
-    """A heart from two circles + a triangle."""
-    draw.ellipse([cx - r, cy - r * 0.9, cx, cy + r * 0.1], fill=fill)
-    draw.ellipse([cx, cy - r * 0.9, cx + r, cy + r * 0.1], fill=fill)
-    draw.polygon([(cx - r, cy - r * 0.1), (cx + r, cy - r * 0.1),
-                  (cx, cy + r * 1.1)], fill=fill)
 
-def paw(draw, cx, cy, r, fill):
-    draw.ellipse([cx - r * 0.30, cy - r * 0.95, cx + r * 0.30, cy - r * 0.25], fill=fill)
-    draw.ellipse([cx - r * 0.95, cy - r * 0.55, cx - r * 0.35, cy + r * 0.05], fill=fill)
-    draw.ellipse([cx + r * 0.35, cy - r * 0.55, cx + r * 0.95, cy + r * 0.05], fill=fill)
-    draw.ellipse([cx - r * 0.62, cy - r * 0.05, cx + r * 0.62, cy + r * 0.75], fill=fill)
+def sy(frac):
+    """Vertical coordinate from a 0..1 fraction of the canvas."""
+    return SIZE * frac
 
-soft = (255, 190, 175)
-heart(d, W * 0.10, H * 0.16, 26 * S, soft)
-heart(d, W * 0.90, H * 0.22, 20 * S, soft)
-heart(d, W * 0.86, H * 0.86, 24 * S, soft)
-paw(d, W * 0.14, H * 0.72, 22 * S, (255, 205, 190))
-paw(d, W * 0.88, H * 0.60, 18 * S, (255, 205, 190))
-# sparkles
-for (x, y, r) in [(0.20, 0.30, 7), (0.80, 0.38, 6), (0.68, 0.10, 5),
-                  (0.30, 0.88, 6), (0.94, 0.78, 5), (0.06, 0.45, 5)]:
-    cx, cy = int(W * x), int(H * y)
-    d.polygon([(cx, cy - r * S), (cx + r * 0.35 * S, cy - r * 0.35 * S),
-               (cx + r * S, cy), (cx + r * 0.35 * S, cy + r * 0.35 * S),
-               (cx, cy + r * S), (cx - r * 0.35 * S, cy + r * 0.35 * S),
-               (cx - r * S, cy), (cx - r * 0.35 * S, cy - r * 0.35 * S)],
-              fill=(255, 255, 255))
 
-# ---- ground shadow ----------------------------------------------------
-shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-sd = ImageDraw.Draw(shadow)
-sd.ellipse([W * 0.28, H * 0.845, W * 0.72, H * 0.905], fill=(180, 110, 80, 70))
-shadow = shadow.filter(ImageFilter.GaussianBlur(14 * S))
-img.paste(shadow, (0, 0), shadow)
-d = ImageDraw.Draw(img)
+def oval(cx, cy, rx, ry, fill=None, outline=None, width=1):
+    pen.ellipse([cx - rx, cy - ry, cx + rx, cy + ry],
+                fill=fill, outline=outline, width=width)
 
-# ---- helpers ----------------------------------------------------------
-def ell(cx, cy, rx, ry, fill=None, outline=None, width=1):
-    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry],
-              fill=fill, outline=outline, width=width)
 
-def rpoly(points, fill=None, outline=None):
-    d.polygon(points, fill=fill, outline=outline)
+def draw_heart(cx, cy, r, fill):
+    """A heart built from two circles and a triangle."""
+    pen.ellipse([cx - r, cy - r * 0.9, cx, cy + r * 0.1], fill=fill)
+    pen.ellipse([cx, cy - r * 0.9, cx + r, cy + r * 0.1], fill=fill)
+    pen.polygon([(cx - r, cy - r * 0.1), (cx + r, cy - r * 0.1),
+                 (cx, cy + r * 1.1)], fill=fill)
 
-# ---- body (sitting pup, small, mostly hidden behind big head) --------
-body_cx, body_cy = W * 0.50, H * 0.76
-# body blob
-ell(body_cx, body_cy, W * 0.155, H * 0.115, fill=CREAM, outline=OUTLINE, width=4 * S)
-# belly patch
-ell(body_cx, body_cy + H * 0.03, W * 0.095, H * 0.07, fill=(255, 250, 240))
-# front paws
-for sgn in (-1, 1):
-    px = body_cx + sgn * W * 0.075
-    ell(px, H * 0.845, W * 0.048, H * 0.032, fill=PAW, outline=OUTLINE, width=3 * S)
-    # toe lines
-    for k in (-1, 0):
-        tx = px + k * W * 0.016
-        d.line([(tx, H * 0.845), (tx, H * 0.868)], fill=OUTLINE, width=2 * S)
-# back paws peeking out at the sides
-for sgn in (-1, 1):
-    ell(body_cx + sgn * W * 0.165, H * 0.845, W * 0.045, H * 0.026,
-        fill=CREAM, outline=OUTLINE, width=3 * S)
 
-# ---- ears (floppy, behind the head) ----------------------------------
-# left ear: big rounded flap hanging down the left side of the head
-d.polygon([(W * 0.315, H * 0.300), (W * 0.235, H * 0.330), (W * 0.215, H * 0.520),
-           (W * 0.260, H * 0.640), (W * 0.330, H * 0.600), (W * 0.345, H * 0.430)],
-          fill=EAR, outline=OUTLINE)
-d.polygon([(W * 0.300, H * 0.330), (W * 0.258, H * 0.360), (W * 0.250, H * 0.500),
-           (W * 0.275, H * 0.580), (W * 0.305, H * 0.560), (W * 0.315, H * 0.430)],
-          fill=EAR_IN)
-# right ear
-d.polygon([(W * 0.685, H * 0.300), (W * 0.765, H * 0.330), (W * 0.785, H * 0.520),
-           (W * 0.740, H * 0.640), (W * 0.670, H * 0.600), (W * 0.655, H * 0.430)],
-          fill=EAR, outline=OUTLINE)
-d.polygon([(W * 0.700, H * 0.330), (W * 0.742, H * 0.360), (W * 0.750, H * 0.500),
-           (W * 0.725, H * 0.580), (W * 0.695, H * 0.560), (W * 0.685, H * 0.430)],
-          fill=EAR_IN)
+def draw_paw(cx, cy, r, fill):
+    """A four-toe paw print."""
+    pen.ellipse([cx - r * 0.30, cy - r * 0.95, cx + r * 0.30, cy - r * 0.25], fill=fill)
+    pen.ellipse([cx - r * 0.95, cy - r * 0.55, cx - r * 0.35, cy + r * 0.05], fill=fill)
+    pen.ellipse([cx + r * 0.35, cy - r * 0.55, cx + r * 0.95, cy + r * 0.05], fill=fill)
+    pen.ellipse([cx - r * 0.62, cy - r * 0.05, cx + r * 0.62, cy + r * 0.75], fill=fill)
 
-# ---- head --------------------------------------------------------------
-head_cx, head_cy = W * 0.50, H * 0.47
-ell(head_cx, head_cy, W * 0.205, H * 0.185, fill=CREAM, outline=OUTLINE, width=5 * S)
-# golden patch around the left eye (classic puppy eye-patch)
-ell(W * 0.415, H * 0.450, W * 0.062, H * 0.066, fill=PATCH)
 
-# ---- muzzle ------------------------------------------------------------
-ell(head_cx, H * 0.565, W * 0.085, H * 0.062, fill=(255, 250, 240),
-    outline=OUTLINE, width=3 * S)
+# ---- background: warm vertical gradient --------------------------------
+for row in range(SIZE):
+    t = row / SIZE
+    colour = tuple(int(TOP[i] + (BOTTOM[i] - TOP[i]) * t) for i in range(3))
+    pen.line([(0, row), (SIZE, row)], fill=colour)
 
-# ---- eyes: huge, glossy ------------------------------------------------
-def eye(cx, cy, r):
-    ell(cx, cy, r, r * 1.12, fill=EYE)
-    # big glossy highlight
-    ell(cx - r * 0.38, cy - r * 0.42, r * 0.34, r * 0.34, fill=(255, 255, 255))
-    # small secondary sparkle
-    ell(cx + r * 0.42, cy + r * 0.38, r * 0.16, r * 0.16, fill=(255, 255, 255))
-    # tiny brown glint at the bottom
-    ell(cx, cy + r * 0.62, r * 0.20, r * 0.12, fill=(150, 100, 70))
+# ---- soft halo glow behind the puppy -----------------------------------
+halo = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+halo_pen = ImageDraw.Draw(halo)
+halo_pen.ellipse([sx(-0.15), sy(-0.10), sx(1.15), sy(1.05)], fill=HALO + (255,))
+halo = halo.filter(ImageFilter.GaussianBlur(120 * SS))
+canvas.paste(halo, (0, 0), halo)
+pen = ImageDraw.Draw(canvas)
 
-eye(W * 0.415, H * 0.450, 30 * S)
-eye(W * 0.585, H * 0.450, 30 * S)
-# happy eyebrows (raised arcs)
-d.arc([W * 0.375, H * 0.385, W * 0.455, H * 0.425], start=200, end=340,
-      fill=OUTLINE, width=4 * S)
-d.arc([W * 0.545, H * 0.385, W * 0.625, H * 0.425], start=200, end=340,
-      fill=OUTLINE, width=4 * S)
-# eyelashes on the outer corners
-for (x0, y0, ang) in [(W * 0.388, H * 0.425, -35), (W * 0.612, H * 0.425, -145)]:
-    rad = math.radians(ang)
-    x1 = x0 + math.cos(rad) * 14 * S
-    y1 = y0 + math.sin(rad) * 14 * S
-    d.line([(x0, y0), (x1, y1)], fill=OUTLINE, width=3 * S)
+# ---- floating hearts, paw prints and sparkles --------------------------
+PASTEL = (255, 190, 175)
+draw_heart(sx(0.10), sy(0.16), 26 * SS, PASTEL)
+draw_heart(sx(0.90), sy(0.22), 20 * SS, PASTEL)
+draw_heart(sx(0.86), sy(0.86), 24 * SS, PASTEL)
+draw_paw(sx(0.14), sy(0.72), 22 * SS, (255, 205, 190))
+draw_paw(sx(0.88), sy(0.60), 18 * SS, (255, 205, 190))
+for fx, fy, fr in [(0.20, 0.30, 7), (0.80, 0.38, 6), (0.68, 0.10, 5),
+                   (0.30, 0.88, 6), (0.94, 0.78, 5), (0.06, 0.45, 5)]:
+    cx, cy = int(sx(fx)), int(sy(fy))
+    r = fr * SS
+    pen.polygon([(cx, cy - r), (cx + r * 0.35, cy - r * 0.35),
+                 (cx + r, cy), (cx + r * 0.35, cy + r * 0.35),
+                 (cx, cy + r), (cx - r * 0.35, cy + r * 0.35),
+                 (cx - r, cy), (cx - r * 0.35, cy - r * 0.35)],
+                fill=(255, 255, 255))
 
-# ---- blush (soft, on an overlay) ---------------------------------------
-blush = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-bd = ImageDraw.Draw(blush)
-for sgn in (-1, 1):
-    bd.ellipse([head_cx + sgn * W * 0.135 - W * 0.038, H * 0.535 - H * 0.022,
-                head_cx + sgn * W * 0.135 + W * 0.038, H * 0.535 + H * 0.022],
-               fill=BLUSH + (150,))
-blush = blush.filter(ImageFilter.GaussianBlur(8 * S))
-img.paste(blush, (0, 0), blush)
-d = ImageDraw.Draw(img)
+# ---- ground shadow ------------------------------------------------------
+shadow = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+shadow_pen = ImageDraw.Draw(shadow)
+shadow_pen.ellipse([sx(0.28), sy(0.845), sx(0.72), sy(0.905)],
+                   fill=(180, 110, 80, 70))
+shadow = shadow.filter(ImageFilter.GaussianBlur(14 * SS))
+canvas.paste(shadow, (0, 0), shadow)
+pen = ImageDraw.Draw(canvas)
 
-# ---- nose + mouth + tongue ---------------------------------------------
-# nose: small rounded triangle, pink
-d.polygon([(head_cx - W * 0.026, H * 0.545), (head_cx + W * 0.026, H * 0.545),
-           (head_cx, H * 0.575)], fill=NOSE, outline=OUTLINE)
-ell(head_cx, H * 0.556, W * 0.026, H * 0.013, fill=NOSE)
-ell(head_cx - W * 0.008, H * 0.551, W * 0.006, H * 0.004, fill=(255, 255, 255))
-# mouth: little "w"
-d.arc([head_cx - W * 0.030, H * 0.572, head_cx, H * 0.600], start=0, end=180,
-      fill=OUTLINE, width=3 * S)
-d.arc([head_cx, H * 0.572, head_cx + W * 0.030, H * 0.600], start=0, end=180,
-      fill=OUTLINE, width=3 * S)
-# tongue peeking out, lolling to the side
-d.rounded_rectangle([head_cx + W * 0.004, H * 0.588, head_cx + W * 0.040, H * 0.628],
-                    radius=16 * S, fill=TONGUE, outline=OUTLINE, width=3 * S)
-d.line([(head_cx + W * 0.022, H * 0.600), (head_cx + W * 0.022, H * 0.620)],
-       fill=(200, 90, 110), width=2 * S)
+# ---- sitting body (small, mostly hidden behind the big head) -----------
+BODY_X, BODY_Y = sx(0.50), sy(0.76)
+oval(BODY_X, BODY_Y, sx(0.155), sy(0.115), fill=FUR, outline=LINE, width=4 * SS)
+oval(BODY_X, sy(0.79), sx(0.095), sy(0.07), fill=(255, 250, 240))  # belly
+for side in (-1, 1):
+    paw_x = BODY_X + side * sx(0.075)
+    oval(paw_x, sy(0.845), sx(0.048), sy(0.032),
+         fill=FUR, outline=LINE, width=3 * SS)
+    for k in (-1, 0):  # toe lines
+        toe_x = paw_x + k * sx(0.016)
+        pen.line([(toe_x, sy(0.845)), (toe_x, sy(0.868))],
+                 fill=LINE, width=2 * SS)
+    oval(BODY_X + side * sx(0.165), sy(0.845), sx(0.045), sy(0.026),
+         fill=FUR, outline=LINE, width=3 * SS)  # back paws peeking out
 
-# ---- pink bow on the right ear ------------------------------------------
-bx, by = W * 0.700, H * 0.335
-d.polygon([(bx, by), (bx - W * 0.055, by - H * 0.030), (bx - W * 0.055, by + H * 0.030)],
-          fill=BOW, outline=BOW_DARK)
-d.polygon([(bx, by), (bx + W * 0.055, by - H * 0.030), (bx + W * 0.055, by + H * 0.030)],
-          fill=BOW, outline=BOW_DARK)
-ell(bx, by, W * 0.014, H * 0.014, fill=BOW_DARK, outline=BOW_DARK)
-# bow tails
-d.polygon([(bx - W * 0.008, by + H * 0.012), (bx - W * 0.028, by + H * 0.048),
-           (bx - W * 0.002, by + H * 0.042)], fill=BOW, outline=BOW_DARK)
-d.polygon([(bx + W * 0.008, by + H * 0.012), (bx + W * 0.028, by + H * 0.048),
-           (bx + W * 0.002, by + H * 0.042)], fill=BOW, outline=BOW_DARK)
+# ---- floppy ears (behind the head) --------------------------------------
+# Left ear: a big rounded flap hanging down the left side of the head.
+pen.polygon([(sx(0.315), sy(0.300)), (sx(0.235), sy(0.330)),
+             (sx(0.215), sy(0.520)), (sx(0.260), sy(0.640)),
+             (sx(0.330), sy(0.600)), (sx(0.345), sy(0.430))],
+            fill=EAR_BROWN, outline=LINE)
+pen.polygon([(sx(0.300), sy(0.330)), (sx(0.258), sy(0.360)),
+             (sx(0.250), sy(0.500)), (sx(0.275), sy(0.580)),
+             (sx(0.305), sy(0.560)), (sx(0.315), sy(0.430))],
+            fill=EAR_INNER)
+# Right ear, mirrored.
+pen.polygon([(sx(0.685), sy(0.300)), (sx(0.765), sy(0.330)),
+             (sx(0.785), sy(0.520)), (sx(0.740), sy(0.640)),
+             (sx(0.670), sy(0.600)), (sx(0.655), sy(0.430))],
+            fill=EAR_BROWN, outline=LINE)
+pen.polygon([(sx(0.700), sy(0.330)), (sx(0.742), sy(0.360)),
+             (sx(0.750), sy(0.500)), (sx(0.725), sy(0.580)),
+             (sx(0.695), sy(0.560)), (sx(0.685), sy(0.430))],
+            fill=EAR_INNER)
 
-# ---- big heart floating by the puppy's cheek ----------------------------
-heart(d, W * 0.795, H * 0.520, 30 * S, HEART)
-ell(W * 0.782, H * 0.505, 7 * S, 7 * S, fill=(255, 255, 255))
+# ---- head ---------------------------------------------------------------
+HEAD_X, HEAD_Y = sx(0.50), sy(0.47)
+oval(HEAD_X, HEAD_Y, sx(0.205), sy(0.185), fill=FUR, outline=LINE, width=5 * SS)
+# Golden patch around the left eye — the puppy's signature mark.
+oval(sx(0.415), sy(0.450), sx(0.062), sy(0.066), fill=GOLD)
 
-# ---- downscale + save ----------------------------------------------------
-img = img.resize((1024, 1024), Image.LANCZOS)
-img.save("puppy.png", optimize=True)
+# ---- muzzle -------------------------------------------------------------
+oval(HEAD_X, sy(0.565), sx(0.085), sy(0.062),
+     fill=(255, 250, 240), outline=LINE, width=3 * SS)
+
+
+def draw_eye(cx, cy, r):
+    """One huge glossy eye with a highlight, a sparkle and a glint."""
+    oval(cx, cy, r, r * 1.12, fill=IRIS)
+    oval(cx - r * 0.38, cy - r * 0.42, r * 0.34, r * 0.34, fill=(255, 255, 255))
+    oval(cx + r * 0.42, cy + r * 0.38, r * 0.16, r * 0.16, fill=(255, 255, 255))
+    oval(cx, cy + r * 0.62, r * 0.20, r * 0.12, fill=(150, 100, 70))
+
+
+draw_eye(sx(0.415), sy(0.450), 30 * SS)
+draw_eye(sx(0.585), sy(0.450), 30 * SS)
+
+# Happy raised eyebrows.
+pen.arc([sx(0.375), sy(0.385), sx(0.455), sy(0.425)], start=200, end=340,
+        fill=LINE, width=4 * SS)
+pen.arc([sx(0.545), sy(0.385), sx(0.625), sy(0.425)], start=200, end=340,
+        fill=LINE, width=4 * SS)
+# One eyelash on each outer corner.
+for (lx, ly, deg) in [(sx(0.388), sy(0.425), -35), (sx(0.612), sy(0.425), -145)]:
+    rad = math.radians(deg)
+    pen.line([(lx, ly), (lx + math.cos(rad) * 14 * SS,
+                         ly + math.sin(rad) * 14 * SS)],
+             fill=LINE, width=3 * SS)
+
+# ---- blush (soft, on a blurred overlay) ---------------------------------
+blush = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+blush_pen = ImageDraw.Draw(blush)
+for side in (-1, 1):
+    blush_pen.ellipse([HEAD_X + side * sx(0.135) - sx(0.038), sy(0.513),
+                       HEAD_X + side * sx(0.135) + sx(0.038), sy(0.557)],
+                      fill=BLUSH_PINK + (150,))
+blush = blush.filter(ImageFilter.GaussianBlur(8 * SS))
+canvas.paste(blush, (0, 0), blush)
+pen = ImageDraw.Draw(canvas)
+
+# ---- nose, mouth and tongue ---------------------------------------------
+pen.polygon([(HEAD_X - sx(0.026), sy(0.545)), (HEAD_X + sx(0.026), sy(0.545)),
+             (HEAD_X, sy(0.575))], fill=NOSE_PINK, outline=LINE)
+oval(HEAD_X, sy(0.556), sx(0.026), sy(0.013), fill=NOSE_PINK)
+oval(HEAD_X - sx(0.008), sy(0.551), sx(0.006), sy(0.004), fill=(255, 255, 255))
+# Little "w" mouth.
+pen.arc([HEAD_X - sx(0.030), sy(0.572), HEAD_X, sy(0.600)], start=0, end=180,
+        fill=LINE, width=3 * SS)
+pen.arc([HEAD_X, sy(0.572), HEAD_X + sx(0.030), sy(0.600)], start=0, end=180,
+        fill=LINE, width=3 * SS)
+# Tongue peeking out, lolling to one side.
+pen.rounded_rectangle([HEAD_X + sx(0.004), sy(0.588),
+                       HEAD_X + sx(0.040), sy(0.628)],
+                      radius=16 * SS, fill=TONGUE_PINK, outline=LINE, width=3 * SS)
+pen.line([(HEAD_X + sx(0.022), sy(0.600)), (HEAD_X + sx(0.022), sy(0.620))],
+         fill=(200, 90, 110), width=2 * SS)
+
+# ---- pink bow on the right ear -------------------------------------------
+BOW_X, BOW_Y = sx(0.700), sy(0.335)
+pen.polygon([(BOW_X, BOW_Y), (BOW_X - sx(0.055), BOW_Y - sy(0.030)),
+             (BOW_X - sx(0.055), BOW_Y + sy(0.030))], fill=BOW_PINK, outline=BOW_DARK)
+pen.polygon([(BOW_X, BOW_Y), (BOW_X + sx(0.055), BOW_Y - sy(0.030)),
+             (BOW_X + sx(0.055), BOW_Y + sy(0.030))], fill=BOW_PINK, outline=BOW_DARK)
+oval(BOW_X, BOW_Y, sx(0.014), sy(0.014), fill=BOW_DARK, outline=BOW_DARK)
+pen.polygon([(BOW_X - sx(0.008), BOW_Y + sy(0.012)),
+             (BOW_X - sx(0.028), BOW_Y + sy(0.048)),
+             (BOW_X - sx(0.002), BOW_Y + sy(0.042))], fill=BOW_PINK, outline=BOW_DARK)
+pen.polygon([(BOW_X + sx(0.008), BOW_Y + sy(0.012)),
+             (BOW_X + sx(0.028), BOW_Y + sy(0.048)),
+             (BOW_X + sx(0.002), BOW_Y + sy(0.042))], fill=BOW_PINK, outline=BOW_DARK)
+
+# ---- big heart floating by the puppy's cheek ------------------------------
+draw_heart(sx(0.795), sy(0.520), 30 * SS, HEART_RED)
+oval(sx(0.782), sy(0.505), 7 * SS, 7 * SS, fill=(255, 255, 255))
+
+# ---- downscale and save ---------------------------------------------------
+canvas = canvas.resize((1024, 1024), Image.LANCZOS)
+canvas.save("puppy.png", optimize=True)
 print("saved puppy.png")
